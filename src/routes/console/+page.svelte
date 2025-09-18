@@ -2,6 +2,8 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import { Check, Pencil, Plus } from 'lucide-svelte';
 	import type { ContactInfo, SessionInfo, SessionMetadata } from '$lib/server/model';
+	import { Circle } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 
 	let editing = $state(false);
 	let currentSessionInfo = $state(<SessionInfo>{
@@ -14,7 +16,16 @@
 			}
 		}
 	});
+	let sessionCreated = $derived(currentSessionInfo.sessionID != '');
 	$inspect(currentSessionInfo);
+	onMount(() => {
+		let es = new EventSource('/api/status');
+		es.onmessage = (ev) => {
+			let data = JSON.parse(ev.data);
+			console.log(data);
+			currentSessionInfo.sessionID = data.tethering.active_session_id;
+		};
+	});
 
 	let insertDefaultSessionInfo = () => {
 		if (currentSessionInfo.metadata.name == '') {
@@ -64,9 +75,8 @@
 </script>
 
 <div class="m-4 flex w-auto flex-row items-start justify-between p-4">
-	<div class="flex flex-col bg-red-400">
-		<div class="text-lg text-muted-foreground">{currentSessionInfo.sessionID}</div>
-		{#if currentSessionInfo.sessionID == ''}
+	<div class="flex flex-col">
+		{#if !sessionCreated}
 			<div class="flex">
 				<div class="text-3xl text-muted-foreground">No Active Session</div>
 				<Button variant="default" size="icon" class="ml-4" onclick={createNewSession}>
@@ -107,5 +117,16 @@
 			</div>
 		{/if}
 	</div>
-	<div class="bg-teal-800">testste</div>
+	{#if sessionCreated}
+		<div class="flex flex-col">
+			<div class="flex justify-end">
+				<Button variant="default" size="lg" class="flex grow-0 bg-teal-400 hover:bg-teal-300">
+					<Circle /> Start Tethering
+				</Button>
+			</div>
+			<div class="mt-2 text-right text-lg text-muted-foreground">
+				{currentSessionInfo.sessionID}
+			</div>
+		</div>
+	{/if}
 </div>
