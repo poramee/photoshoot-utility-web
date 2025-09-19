@@ -1,6 +1,16 @@
 <script lang="ts">
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
-	import { Camera, Check, CircleAlert, Pencil, Play, Plus, Save, Square } from 'lucide-svelte';
+	import {
+		Camera,
+		Radio,
+		Check,
+		CircleAlert,
+		Pencil,
+		Play,
+		Plus,
+		Save,
+		Square
+	} from 'lucide-svelte';
 	import type { ContactInfo, SessionInfo, SessionMetadata } from '$lib/server/model';
 	import { onMount } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
@@ -8,6 +18,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import Clock_9 from 'lucide-svelte/icons/clock-9';
 
 	let currentSessionInfo = $state(<SessionInfo>{
 		sessionID: '',
@@ -20,7 +31,6 @@
 		}
 	});
 	let sessionCreated = $derived(currentSessionInfo.sessionID != '');
-	let sessionNameEdit = $state(false);
 	let tetheringStatus = $state({
 		active: false,
 		latest_photo: '',
@@ -33,8 +43,6 @@
 		title: '',
 		description: ''
 	});
-
-	let saveDialogOpen = $state(false);
 
 	let resetError = () => {
 		errorAlert.active = false;
@@ -84,49 +92,6 @@
 		currentSessionInfo.metadata.contactInfo.instagram = session.metadata.contact_info.instagram;
 	};
 
-	let resetSession = () => {
-		currentSessionInfo.sessionID = '';
-		currentSessionInfo.metadata.name = '';
-		currentSessionInfo.metadata.contactInfo.email = '';
-		currentSessionInfo.metadata.contactInfo.instagram = '';
-
-		tetheringStatus.latest_photo = '';
-		tetheringStatus.latest_photo_base64 = '';
-	};
-
-	let createNewSession = async () => {
-		const res = await fetch('/api/session', { method: 'POST' });
-		if (res.ok) {
-			const data = await res.json();
-			copySessionInfo(data);
-		} else {
-			const data = await res.json();
-			handleErrorResponse("Can't Create New Session", data);
-		}
-	};
-
-	let editSessionInfo = () => {
-		sessionNameEdit = !sessionNameEdit;
-	};
-
-	let updateSessionInfo = async () => {
-		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}`, {
-			method: 'POST',
-			body: JSON.stringify({
-				name: currentSessionInfo.metadata.name,
-				contact_info: {
-					email: currentSessionInfo.metadata.contactInfo.email,
-					instagram: currentSessionInfo.metadata.contactInfo.instagram
-				}
-			})
-		});
-		if (!res.ok) {
-			const response = await res.json();
-			handleErrorResponse('Submit Session Info Error', response);
-		}
-		sessionNameEdit = false;
-	};
-
 	let startTethering = async () => {
 		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}/start`, {
 			method: 'POST'
@@ -135,24 +100,6 @@
 			const response = await res.json();
 			handleErrorResponse('Start Tethering Error', response);
 		}
-	};
-
-	let stopTethering = async () => {
-		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}/stop`, {
-			method: 'POST'
-		});
-		if (!res.ok) {
-			const response = await res.json();
-			handleErrorResponse('Stop Tethering Error', response);
-		}
-	};
-
-	let saveSession = async () => {
-		await updateSessionInfo().then(() => {
-			alert('Session Saved Successfully');
-			resetSession();
-			saveDialogOpen = false;
-		});
 	};
 
 	let getPhotoStackBase64 = async (path: string) => {
@@ -189,66 +136,14 @@
 			{#if !sessionCreated}
 				<div class="flex">
 					<div class="text-3xl text-muted-foreground">No Active Session</div>
-					<Button variant="default" size="icon" class="ml-4" onclick={createNewSession}>
-						<Plus />
-					</Button>
 				</div>
 			{:else}
 				<div class="flex flex-row items-center">
-					{#if sessionNameEdit}
-						<input
-							bind:value={currentSessionInfo.metadata.name}
-							class="text-3xl text-primary"
-							contenteditable
-						/>
-						<Button variant="default" size="icon" class="ml-4" onclick={updateSessionInfo}>
-							<Check />
-						</Button>
-					{:else}
-						<div class="flex flex-col items-start text-3xl text-primary">
-							{currentSessionInfo.metadata.name}
-						</div>
-
-						<Button variant="secondary" size="icon" class="ml-4" onclick={editSessionInfo}>
-							<Pencil />
-						</Button>
-
-						<Dialog.Root bind:open={saveDialogOpen}>
-							{#if !tetheringStatus.active}
-								<Dialog.Trigger class="ml-2 {buttonVariants({ variant: 'default', size: 'icon' })}">
-									<Save />
-								</Dialog.Trigger>
-							{/if}
-							<Dialog.Content class="sm:max-w-[425px]">
-								<Dialog.Header>
-									<Dialog.Title>Contact Info for {currentSessionInfo.metadata.name}</Dialog.Title>
-								</Dialog.Header>
-								<div class="grid gap-4 py-4">
-									<div class="grid grid-cols-4 items-center gap-4">
-										<Label for="email" class="text-right">Email</Label>
-										<Input
-											id="email"
-											bind:value={currentSessionInfo.metadata.contactInfo.email}
-											placeholder="Email"
-											class="col-span-3"
-										/>
-									</div>
-									<div class="grid grid-cols-4 items-center gap-4">
-										<Label for="instagram" class="text-right">Instagram</Label>
-										<Input
-											id="instagram"
-											bind:value={currentSessionInfo.metadata.contactInfo.instagram}
-											placeholder="Instagram"
-											class="col-span-3"
-										/>
-									</div>
-								</div>
-								<Dialog.Footer>
-									<Button type="submit" onclick={saveSession}>Done</Button>
-								</Dialog.Footer>
-							</Dialog.Content>
-						</Dialog.Root>
-					{/if}
+					<input
+						bind:value={currentSessionInfo.metadata.name}
+						class="text-3xl text-primary"
+						contenteditable
+					/>
 				</div>
 			{/if}
 		</div>
@@ -260,17 +155,12 @@
 			</div>
 			<div class="flex justify-end">
 				{#if tetheringStatus.active}
-					<Button variant="destructive" size="lg" class="flex grow-0" onclick={stopTethering}>
-						<Square /> Stop
+					<Button variant="destructive" size="lg" class="flex grow-0">
+						<Radio /> Tethering Active
 					</Button>
 				{:else if sessionCreated}
-					<Button
-						variant="default"
-						size="lg"
-						class="flex grow-0 bg-teal-400 hover:bg-teal-300"
-						onclick={startTethering}
-					>
-						<Play /> Start
+					<Button variant="outline" size="lg" class="flex grow-0">
+						<Clock_9 /> Tethering Idle
 					</Button>
 				{/if}
 			</div>
