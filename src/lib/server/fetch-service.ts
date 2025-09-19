@@ -16,9 +16,18 @@ export const get = async (url: string): Promise<Response> => {
 export const post = async (url: string, data?: any): Promise<Response> => {
 	try {
 		const res = await axios.post(`${SERVICE}${url}`, data);
-		return json(res.data, {
-			status: res.status
-		});
+		if (res.status == HttpStatusCode.NoContent) {
+			return json(
+				{},
+				{
+					status: HttpStatusCode.Ok
+				}
+			);
+		} else {
+			return json(res.data, {
+				status: res.status
+			});
+		}
 	} catch (err) {
 		return handleError(err);
 	}
@@ -43,6 +52,8 @@ const handleError = (err: any) => {
 			);
 		}
 	}
+
+	console.log(err);
 
 	return json(
 		{
