@@ -1,11 +1,9 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/button/button.svelte';
-	import { Check, Pencil, Plus } from 'lucide-svelte';
+	import { Check, Pencil, Play, Plus, Square } from 'lucide-svelte';
 	import type { ContactInfo, SessionInfo, SessionMetadata } from '$lib/server/model';
-	import { Circle } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
-	let editing = $state(false);
 	let currentSessionInfo = $state(<SessionInfo>{
 		sessionID: '',
 		metadata: <SessionMetadata>{
@@ -16,46 +14,48 @@
 			}
 		}
 	});
-	let sessionCreated = $derived(currentSessionInfo.sessionID != '');
 	$inspect(currentSessionInfo);
+	let sessionCreated = $derived(currentSessionInfo.sessionID != '');
+	let sessionNameEdit = $state(false);
+	let tetheringStatus = $state({
+		active: false,
+		photo_stack: []
+	});
+
 	onMount(() => {
 		let es = new EventSource('/api/status');
 		es.onmessage = (ev) => {
 			let data = JSON.parse(ev.data);
 			console.log(data);
-			currentSessionInfo.sessionID = data.tethering.active_session_id;
+			tetheringStatus.active = data.tethering.active;
+			tetheringStatus.photo_stack = data.tethering.photo_stack;
+
+			copySessionInfo(data.tethering.active_session_info);
 		};
 	});
 
-	let insertDefaultSessionInfo = () => {
-		if (currentSessionInfo.metadata.name == '') {
-			currentSessionInfo.metadata.name = 'My Session';
-		}
-		if (currentSessionInfo.metadata.contactInfo.email == '') {
-			currentSessionInfo.metadata.contactInfo.email = 'email';
-		}
-		if (currentSessionInfo.metadata.contactInfo.instagram == '') {
-			currentSessionInfo.metadata.contactInfo.instagram = 'instagram';
-		}
+	let copySessionInfo = (session: any) => {
+		currentSessionInfo.sessionID = session.session_id;
+		currentSessionInfo.metadata.name = session.metadata.name;
+		currentSessionInfo.metadata.contactInfo.email = session.metadata.contact_info.email;
+		currentSessionInfo.metadata.contactInfo.instagram = session.metadata.contact_info.instagram;
 	};
 
 	let createNewSession = async () => {
 		const res = await fetch('/api/session', { method: 'POST' });
 		if (res.ok) {
 			const data = await res.json();
-			currentSessionInfo.sessionID = data.session_id;
-			insertDefaultSessionInfo();
+			copySessionInfo(data);
 		} else {
 			console.log('error!');
 		}
 	};
 
 	let editSessionInfo = () => {
-		editing = !editing;
+		sessionNameEdit = !sessionNameEdit;
 	};
 
 	let submitSessionInfo = async () => {
-		insertDefaultSessionInfo();
 		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}`, {
 			method: 'POST',
 			body: JSON.stringify({
@@ -69,8 +69,25 @@
 		if (!res.ok) {
 			console.log('bad request');
 		}
-		console.log(await res.json());
-		editing = false;
+		sessionNameEdit = false;
+	};
+
+	let startTethering = async () => {
+		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}/start`, {
+			method: 'POST'
+		});
+		if (!res.ok) {
+			console.log('error!');
+		}
+	};
+
+	let stopTethering = async () => {
+		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}/stop`, {
+			method: 'POST'
+		});
+		if (!res.ok) {
+			console.log('error!');
+		}
 	};
 </script>
 
@@ -85,30 +102,18 @@
 			</div>
 		{:else}
 			<div class="flex flex-row">
-				{#if editing}
-					<div class="flex flex-col items-start text-3xl text-primary">
-						<span bind:textContent={currentSessionInfo.metadata.name} contenteditable></span>
-						<div
-							class="text-lg"
-							bind:textContent={currentSessionInfo.metadata.contactInfo.email}
-							contenteditable
-						></div>
-						<div
-							class="text-lg"
-							bind:textContent={currentSessionInfo.metadata.contactInfo.instagram}
-							contenteditable
-						></div>
-					</div>
+				{#if sessionNameEdit}
+					<input
+						bind:value={currentSessionInfo.metadata.name}
+						class="text-3xl text-primary"
+						contenteditable
+					/>
 					<Button variant="default" size="icon" class="ml-4" onclick={submitSessionInfo}>
 						<Check />
 					</Button>
 				{:else}
 					<div class="flex flex-col items-start text-3xl text-primary">
-						<span>{currentSessionInfo.metadata.name}</span>
-						<div class="text-lg">
-							{currentSessionInfo.metadata.contactInfo.email}
-						</div>
-						<div class="text-lg">{currentSessionInfo.metadata.contactInfo.instagram}</div>
+						{currentSessionInfo.metadata.name}
 					</div>
 					<Button variant="secondary" size="icon" class="ml-4" onclick={editSessionInfo}>
 						<Pencil />
@@ -117,16 +122,26 @@
 			</div>
 		{/if}
 	</div>
-	{#if sessionCreated}
-		<div class="flex flex-col">
-			<div class="flex justify-end">
-				<Button variant="default" size="lg" class="flex grow-0 bg-teal-400 hover:bg-teal-300">
-					<Circle /> Start Tethering
-				</Button>
-			</div>
-			<div class="mt-2 text-right text-lg text-muted-foreground">
-				{currentSessionInfo.sessionID}
-			</div>
+
+	<div class="flex flex-row items-center">
+		<div class="mr-4 text-right text-xs text-muted-foreground">
+			{currentSessionInfo.sessionID}
 		</div>
-	{/if}
+		<div class="flex justify-end">
+			{#if tetheringStatus.active}
+				<Button variant="destructive" size="lg" class="flex grow-0" onclick={stopTethering}>
+					<Square /> Stop
+				</Button>
+			{:else if sessionCreated}
+				<Button
+					variant="default"
+					size="lg"
+					class="flex grow-0 bg-teal-400 hover:bg-teal-300"
+					onclick={startTethering}
+				>
+					<Play /> Start Tethering
+				</Button>
+			{/if}
+		</div>
+	</div>
 </div>
