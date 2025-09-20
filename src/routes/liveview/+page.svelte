@@ -1,23 +1,10 @@
 <script lang="ts">
-	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
-	import {
-		Camera,
-		Radio,
-		Check,
-		CircleAlert,
-		Pencil,
-		Play,
-		Plus,
-		Save,
-		Square
-	} from 'lucide-svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Camera, Radio, CircleAlert } from 'lucide-svelte';
 	import type { ContactInfo, SessionInfo, SessionMetadata } from '$lib/server/model';
 	import { onMount } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
 	import * as Alert from '$lib/components/ui/alert/index.js';
-	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import Clock_9 from 'lucide-svelte/icons/clock-9';
 
 	let currentSessionInfo = $state(<SessionInfo>{
@@ -58,16 +45,6 @@
 		setTimeout(resetError, 10000);
 	};
 
-	let handleErrorResponse = (title: string, response: any) => {
-		console.error(title, response);
-		let description = 'Please try again';
-		if (response.error_code) {
-			description = `${response.error_code} - ${response.error_message}`;
-		}
-
-		setError(title, description);
-	};
-
 	onMount(() => {
 		let es = new EventSource('/api/status');
 		es.onmessage = (ev) => {
@@ -83,6 +60,9 @@
 				setError('Tethering Error', `${data.tethering.error?.error_code}`);
 			}
 		};
+		es.onerror = () => {
+			setError('Status Stream Error', 'Please refresh');
+		};
 	});
 
 	let copySessionInfo = (session: any) => {
@@ -90,16 +70,6 @@
 		currentSessionInfo.metadata.name = session.metadata.name;
 		currentSessionInfo.metadata.contactInfo.email = session.metadata.contact_info.email;
 		currentSessionInfo.metadata.contactInfo.instagram = session.metadata.contact_info.instagram;
-	};
-
-	let startTethering = async () => {
-		const res = await fetch(`/api/session/${currentSessionInfo.sessionID}/start`, {
-			method: 'POST'
-		});
-		if (!res.ok) {
-			const response = await res.json();
-			handleErrorResponse('Start Tethering Error', response);
-		}
 	};
 
 	let getPhotoStackBase64 = async (path: string) => {
